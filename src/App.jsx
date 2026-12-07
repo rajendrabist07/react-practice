@@ -1,161 +1,124 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import './App.css';
-import { useState, useEffect } from 'react';
-import ModeToggle from './components/ModeToggle';
-import UserProfile from './components/ObjectState';
-import TodoList from './components/ArrayStatus';
-import StudyMaterials from './components/StudyMaterials';
-import {
-  UseStateHook,
-  UseEffectHook,
-  UseContextHook,
-  UseContextProvider,
-  UseRefHook,
-  UseMemoHook,
-  UseCallbackHook,
-  UseReducerHook,
-  TodoApp
-} from './components/Hooks';
-import Clock from './components/Clock';
-import API from './components/API';
-import DogAPI from './components/DogAPI';
-import CreateProduct from './components/CreateProduct'
-import APIs from './components/APIs';
-import ReactExplorer from './components/ReactExplorer';
-import Playground from './components/Playground';
-import UseStateDemo from './components/UseState';
-import UseEffectDemo from './components/UseEffect';
-import APIFetch from './components/APIFetch';
-import FormValidationDemo from './components/FormValidation';
-import UseContextDemo from './components/UseContext';
-import UseReducerDemo from './components/UseReducer';
-import UseRefDemo from './components/UseRef';
-import UseMemoDemo from './components/UseMemo';
-import UseCallbackDemo from './components/UseCallback';
-import CustomHooksDemo from './components/CustomHooks';
-import ReactRouterDemo from './advanced-concepts/ReactRouter';
-import LazySuspenseDemo from './advanced-concepts/LazyLoading';
+import { CURRICULUM_LESSONS, CURRICULUM_TIERS } from './data/reactCurriculum';
+import Header from './components/curriculum/Header';
+import TierSidebar from './components/curriculum/TierSidebar';
+import LessonWorkspace from './components/curriculum/LessonWorkspace';
+import { ArrowUpRightIcon, BrandHexIcon } from './components/curriculum/Icons';
 
+const STORAGE_KEY = 'react_0_to_100_completed';
 
+export default function App() {
+  const [activeLessonId, setActiveLessonId] = useState(CURRICULUM_LESSONS[0].id);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-
-function App() {
-  const [value, setValue] = useState('')
-  const [count, setCount] = useState(0);
-  const [show, setShow] = useState(false);
-  const [isActive, setIsActive] = useState(false);
+  const [completedIds, setCompletedIds] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
-    function alartMultipleOf5() {
-      if (count % 5 === 0) {
-        // alert("it's multiple of 5");
-      }
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(completedIds));
+    } catch {
+      // Ignore storage quota errors
     }
-    alartMultipleOf5()
-  }, [count])
+  }, [completedIds]);
 
-  function changeTo() {
-    setShow(!show)
-  }
+  const handleCompleteLesson = useCallback((lessonId) => {
+    setCompletedIds((prev) => (prev.includes(lessonId) ? prev : [...prev, lessonId]));
+  }, []);
 
-  const [darkMode, setDarkMode] = useState(false);
+  const activeIndex = useMemo(
+    () => CURRICULUM_LESSONS.findIndex((l) => l.id === activeLessonId),
+    [activeLessonId]
+  );
 
-  const toggleDarkMode = () => {
-    setDarkMode(!darkMode);
-  };
+  const activeLesson = CURRICULUM_LESSONS[activeIndex] || CURRICULUM_LESSONS[0];
+  const activeTier = useMemo(
+    () => CURRICULUM_TIERS.find((t) => t.id === activeLesson.tierId) || CURRICULUM_TIERS[0],
+    [activeLesson.tierId]
+  );
+
+  const masteryScore = useMemo(
+    () =>
+      CURRICULUM_LESSONS.reduce(
+        (sum, lesson) => (completedIds.includes(lesson.id) ? sum + lesson.points : sum),
+        0
+      ),
+    [completedIds]
+  );
+
+  const hasNextLesson = activeIndex >= 0 && activeIndex < CURRICULUM_LESSONS.length - 1;
+
+  const handleNextLesson = useCallback(() => {
+    if (hasNextLesson) {
+      setActiveLessonId(CURRICULUM_LESSONS[activeIndex + 1].id);
+    }
+  }, [activeIndex, hasNextLesson]);
 
   return (
-    <>
-      <ReactRouterDemo />
-      <LazySuspenseDemo />
-      <StudyMaterials />
+    <div className="app-shell">
+      <Header
+        masteryScore={masteryScore}
+        completedCount={completedIds.length}
+        totalCount={CURRICULUM_LESSONS.length}
+        isMobileMenuOpen={isMobileMenuOpen}
+        onToggleMobileMenu={() => setIsMobileMenuOpen((prev) => !prev)}
+      />
 
+      <main className="container main-content">
+        <div className="workbench-layout">
+          <TierSidebar
+            tiers={CURRICULUM_TIERS}
+            lessons={CURRICULUM_LESSONS}
+            activeLessonId={activeLesson.id}
+            completedIds={completedIds}
+            onSelectLesson={setActiveLessonId}
+            isMobileOpen={isMobileMenuOpen}
+            onCloseMobile={() => setIsMobileMenuOpen(false)}
+          />
 
-
-      <div className='main-box'>
-        <input type='checkbox' placeholder='Check' checked={show} onChange={changeTo}></input>
-        <p className='text-show'>{show ? 'Check' : 'Uncheck'}</p>
-
-        <div className='counbtns'>
-          <button onClick={() => setCount(count + 1)}>➕</button>
-          <button onClick={() => setCount(count - 1)}>➖</button>
-          <button onClick={() => setCount(0)}>🔄</button>
-          <p>{count}</p>
-
+          <LessonWorkspace
+            tier={activeTier}
+            lesson={activeLesson}
+            isCompleted={completedIds.includes(activeLesson.id)}
+            onCompleteLesson={handleCompleteLesson}
+            onNextLesson={handleNextLesson}
+            hasNextLesson={hasNextLesson}
+          />
         </div>
+      </main>
 
-        <input type="text" value={value} onChange={(e) => setValue(e.target.value)} placeholder='Enter Your Name...' /> <br /><br />
+      <footer className="site-footer">
+        <div className="container footer-inner">
+          <div className="footer-left">
+            <BrandHexIcon size={14} />
+            <span className="font-mono">React 0-to-100 Mastery Workbench</span>
+            <span>|</span>
+            <span>Copyright 2026 rajendrabist07</span>
+          </div>
 
-        <p>Hello, {value}!</p>
-
-        <div className='Active'>
-          <button onClick={() => setIsActive(!isActive)}>{isActive ? 'Deactivate' : 'Activate'}</button>
-          <p>Status: {isActive ? '🟢 Active' : '🔴 Inactive'}</p>
+          <div className="footer-links">
+            <span className="badge badge-neutral tabular-nums">
+              SCORE: {masteryScore}/100
+            </span>
+            <a
+              href="https://github.com/rajendrabist07/react-practice"
+              target="_blank"
+              rel="noreferrer"
+              className="footer-link font-mono"
+            >
+              <span>rajendrabist07/React</span>
+              <ArrowUpRightIcon size={12} />
+            </a>
+          </div>
         </div>
-
-      </div>
-
-      <div className='DarkMode'>
-        <div className={darkMode ? 'container dark ' : 'container light'}>
-          <h1>{darkMode ? 'Dark Mode' : 'Light Mode'}</h1>
-
-          <button onClick={toggleDarkMode}>Change Theme</button>
-        </div>
-      </div>
-
-      <ModeToggle />
-      <UserProfile />
-      <TodoList />
-
-
-      <h1 style={{ textAlign: 'center', fontSize: '48px', marginTop: '60px', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', backgroundClip: 'text', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-        🎣 React Hooks Masterclass
-      </h1>
-
-      <UseStateHook />
-      <UseEffectHook />
-
-      <UseContextProvider>
-        <UseContextHook />
-      </UseContextProvider>
-
-      <UseRefHook />
-      <UseMemoHook />
-      <UseCallbackHook />
-      <UseReducerHook />
-
-
-      <TodoApp />
-
-      <Clock />
-      <API />
-
-      <DogAPI />
-      <CreateProduct />
-
-      <API />
-      <APIs />
-      <ReactExplorer />
-      <Playground />
-
-      <UseStateDemo />
-      <UseEffectDemo />
-      <UseContextDemo />
-      <UseReducerDemo />
-      <UseRefDemo />
-      <UseMemoDemo />
-      <UseCallbackDemo />
-      <CustomHooksDemo />
-      <APIFetch />
-      <FormValidationDemo />
-
-
-
-
-
-
-    </>
-  )
+      </footer>
+    </div>
+  );
 }
-
-
-export default App
